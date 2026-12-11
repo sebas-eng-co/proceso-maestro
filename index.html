@@ -1,0 +1,537 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<meta name="theme-color" content="#14304a">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<title>Proceso Maestro: SIPOC y Riesgos</title>
+<meta name="claude:search" content="Juego por equipos con estética de planta industrial para aprender SIPOC y Matriz de riesgo. Un Líder general crea la partida, proyecta un cronómetro tipo manómetro, una carrera de equipos y una ruleta; cada Líder de proceso juega en su celular repartiendo cartas a estaciones, ordenando el proceso, ubicando riesgos en un mapa de calor y eligiendo tratamientos.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Bungee&family=Nunito:wght@500;700;800;900&display=swap" rel="stylesheet">
+<style>
+/* VOICE: juego de mesa industrial, ruidoso y alegre, para un salón de clase
+   IDEA: el tablero de una planta: banda transportadora, cajas, señales de seguridad
+   PICTURE: la carta que se reparte y las estaciones S-I-P-O-C sobre la banda
+   COLOUR: piso azul acero, amarillo de seguridad, rojo señal; cartas color papel
+   TYPE: Bungee (rotulado de señalización) + Nunito (lectura) */
+:root{
+  --piso:#14304a;--piso2:#1c4366;--acero:#2a5a85;--amar:#ffcc33;--amar2:#f2a900;--rojo:#ef5b3b;--verde:#2fb67c;
+  --papel:#fffaf0;--tinta:#1b2433;--gris:#7a8796;
+  --S:#3d8bfd;--I:#9b6bff;--P:#ff9a1f;--O:#2fb67c;--C:#ef4f7a;
+  --bajo:#2fb67c;--mod:#ffcc33;--alto:#ff8a1f;--ext:#ef3b3b;
+}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;min-height:100%}
+body{background:var(--piso);color:#fff;font:16px/1.45 Nunito,system-ui,sans-serif;overflow-x:clip;
+  background-image:radial-gradient(circle at 25% 25%,#ffffff0c 2px,transparent 3px),radial-gradient(circle at 75% 75%,#ffffff0c 2px,transparent 3px);background-size:22px 22px}
+button{font-family:inherit;cursor:pointer}
+.disp{font-family:Bungee,Impact,sans-serif;font-weight:400;letter-spacing:.5px}
+main{max-width:760px;margin:0 auto;padding:12px 14px 90px}
+</style>
+</head>
+<body>
+
+<style>
+.hud{position:sticky;top:0;z-index:10;background:var(--piso);border-bottom:6px solid transparent;border-image:repeating-linear-gradient(45deg,var(--amar) 0 14px,#1b2433 14px 28px) 6}
+.hud-in{max-width:760px;margin:0 auto;display:flex;align-items:center;gap:10px;padding:10px 14px}
+.hud h1{flex:1;margin:0;font-size:17px;line-height:1.1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.hud .ib{background:var(--piso2);border:2px solid #ffffff22;color:#fff;border-radius:12px;height:42px;min-width:42px;padding:0 10px;font-weight:800;font-size:14px;display:flex;align-items:center;gap:6px}
+.monedas{background:var(--amar);color:var(--tinta);border-radius:20px;padding:5px 12px 5px 6px;font-weight:900;display:flex;align-items:center;gap:6px;font-size:17px}
+.moneda{width:24px;height:24px;border-radius:50%;background:radial-gradient(circle at 35% 35%,#fff6c2,#f2a900 60%,#c47f00);border:2px solid #9a6400;display:inline-block}
+</style>
+<header class="hud"><div class="hud-in">
+  <h1 class="disp" id="titulo">Proceso Maestro</h1>
+  <span id="hudExtra"></span>
+  <button class="ib" id="btnSon" onclick="toggleSon()" aria-label="Sonido">♪</button>
+  <button class="ib" onclick="irInicio()">Inicio</button>
+</div></header>
+
+<style>
+.btn{display:block;width:100%;border:0;border-radius:16px;padding:16px;font-size:17px;font-weight:900;background:var(--amar);color:var(--tinta);margin:10px 0;box-shadow:0 6px 0 var(--amar2);transition:transform .08s,box-shadow .08s}
+.btn:active{transform:translateY(5px);box-shadow:0 1px 0 var(--amar2)}
+.btn.azul{background:var(--S);color:#fff;box-shadow:0 6px 0 #2563c9}
+.btn.verde{background:var(--verde);color:#fff;box-shadow:0 6px 0 #1d8a5b}
+.btn.rojo{background:var(--rojo);color:#fff;box-shadow:0 6px 0 #b8391e}
+.btn.gris{background:var(--piso2);color:#fff;box-shadow:0 6px 0 #0d2236}
+.btn:disabled{filter:grayscale(.8);opacity:.5;transform:none}
+.btn:focus-visible,.ib:focus-visible,.est:focus-visible,.dial button:focus-visible{outline:3px solid #fff;outline-offset:2px}
+.panel{background:var(--piso2);border-radius:20px;padding:16px;margin:12px 0;border:2px solid #ffffff14}
+.papel{background:var(--papel);color:var(--tinta);border-radius:18px;padding:16px;margin:12px 0;box-shadow:0 8px 0 #0000002a}
+.fila{display:flex;gap:10px;flex-wrap:wrap}.fila>*{flex:1 1 140px}
+label{display:block;font-size:14px;font-weight:800;margin:12px 0 5px;color:#cfe0f0}
+.papel label{color:var(--tinta)}
+input,select,textarea{width:100%;padding:13px;border-radius:12px;border:2px solid #ffffff2a;font:600 16px Nunito,sans-serif;background:#0f2638;color:#fff}
+input::placeholder,textarea::placeholder{color:#7f97ad}
+h2{font-size:24px;margin:6px 0;line-height:1.1}
+.sub{color:#b9cde0;font-size:15px;margin:4px 0 10px}
+.mal{color:#ff8f75;font-weight:800}.ok{color:#6fe3ad;font-weight:800}
+.papel .mal{color:#c8371e}.papel .ok{color:#14895a}
+.chipmini{display:inline-block;background:#0f2638;border-radius:10px;padding:4px 10px;font-size:13px;font-weight:800;margin:2px}
+</style>
+<main id="app"></main>
+
+<style>
+.portada{text-align:center;padding:14px 0 4px}
+.portada h2{font-size:clamp(34px,9vw,52px);color:var(--amar);text-shadow:0 5px 0 #0b1d2e;margin:8px 0 4px}
+.banda{position:relative;height:110px;margin:16px -14px 6px;overflow:hidden}
+.cinta{position:absolute;left:0;right:0;bottom:12px;height:22px;background:repeating-linear-gradient(90deg,#3a4a5c 0 18px,#2b3846 18px 36px);border-top:4px solid #8aa0b5;border-bottom:4px solid #0b1520;animation:cinta 1s linear infinite}
+@keyframes cinta{to{background-position:36px 0}}
+.cajas{position:absolute;bottom:38px;left:0;display:flex;gap:14px;animation:viaje 9s linear infinite}
+.caja{width:62px;height:62px;border-radius:8px;display:flex;align-items:center;justify-content:center;font:28px Bungee,sans-serif;color:#fff;box-shadow:inset 0 -8px 0 #0003,0 4px 0 #0004;animation:bote .5s ease-in-out infinite alternate}
+.caja:nth-child(even){animation-delay:.25s}
+@keyframes viaje{from{transform:translateX(-420px)}to{transform:translateX(110vw)}}
+@keyframes bote{to{transform:translateY(-4px)}}
+.rolbtn{display:flex;align-items:center;gap:14px;text-align:left}
+.rolbtn small{display:block;font-weight:700;font-size:13px;opacity:.8}
+.rolbtn svg{flex:none}
+</style>
+
+<style>
+.insig{display:inline-flex;align-items:center;justify-content:center;clip-path:polygon(25% 3%,75% 3%,100% 50%,75% 97%,25% 97%,0 50%);flex:none}
+.carta-zona{display:flex;justify-content:center;padding:6px 0 2px;perspective:900px}
+.carta{width:min(300px,86%);min-height:170px;background:var(--papel);color:var(--tinta);border-radius:18px;padding:18px;display:flex;flex-direction:column;justify-content:center;align-items:center;text-align:center;font-weight:900;font-size:22px;line-height:1.2;box-shadow:0 10px 0 #0004;border:4px solid #fff;position:relative;animation:repartir .45s cubic-bezier(.2,1.4,.4,1)}
+.carta .n{position:absolute;top:10px;left:14px;font:13px Bungee,sans-serif;color:var(--gris)}
+@keyframes repartir{from{transform:translateY(-60px) rotateX(70deg) rotate(-8deg);opacity:0}}
+.carta.vuela{animation:vuela .32s ease-in forwards}
+@keyframes vuela{to{transform:translateY(140px) scale(.35) rotate(12deg);opacity:0}}
+.estaciones{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px;margin-top:16px;position:relative;padding-bottom:18px}
+.estaciones::after{content:"";position:absolute;left:-14px;right:-14px;bottom:0;height:14px;background:repeating-linear-gradient(90deg,#3a4a5c 0 18px,#2b3846 18px 36px);border-top:3px solid #8aa0b5}
+.est{border:0;border-radius:14px 14px 6px 6px;padding:10px 2px 8px;color:#fff;box-shadow:inset 0 -7px 0 #0003;display:flex;flex-direction:column;align-items:center;gap:2px;transition:transform .1s}
+.est:active{transform:scale(.94)}
+.est b{font:30px Bungee,sans-serif;line-height:1}
+.est span{font-size:11px;font-weight:800;opacity:.95}
+.est i{font-style:normal;background:#0004;border-radius:10px;padding:0 8px;font-weight:900;font-size:13px}
+.est.pop{animation:pop .35s}
+@keyframes pop{50%{transform:scale(1.15)}}
+details.cont{background:#0f2638;border-radius:12px;padding:10px 12px;margin:8px 0}
+details.cont summary{font-weight:800;cursor:pointer}
+.mini{display:inline-block;background:var(--papel);color:var(--tinta);border-radius:8px;padding:5px 9px;margin:3px;font-size:13px;font-weight:800;border:0}
+.mini.x::after{content:" ✕";color:var(--rojo)}
+</style>
+
+<style>
+.paso{display:flex;align-items:center;gap:10px;width:100%;background:var(--papel);color:var(--tinta);border:0;border-radius:14px;padding:14px;margin:8px 0;font-size:16px;font-weight:800;text-align:left;box-shadow:0 5px 0 #0003;transition:transform .1s}
+.paso:active{transform:translateY(3px)}
+.sello{width:40px;height:40px;border-radius:50%;flex:none;display:flex;align-items:center;justify-content:center;font:18px Bungee,sans-serif;border:3px dashed #c9bfa8;color:#c9bfa8}
+.paso.marcado{background:#e9f7ef}
+.paso.marcado .sello{border:3px solid var(--rojo);color:var(--rojo);transform:rotate(-12deg);animation:sellar .25s}
+@keyframes sellar{from{transform:scale(1.8) rotate(-30deg);opacity:0}}
+.prog{display:flex;gap:6px;justify-content:center;margin:6px 0 12px}
+.prog span{width:34px;height:8px;border-radius:4px;background:#ffffff26}
+.prog span.on{background:var(--amar)}.prog span.hecho{background:var(--verde)}
+.senal{display:flex;gap:12px;align-items:center}
+.triang{width:52px;height:46px;flex:none;background:var(--amar);clip-path:polygon(50% 0,100% 100%,0 100%);display:flex;align-items:flex-end;justify-content:center;color:var(--tinta);font:22px Bungee,sans-serif;padding-bottom:3px}
+.dial{display:flex;gap:6px;margin:6px 0}
+.dial button{flex:1;height:52px;border-radius:50%;border:3px solid #ffffff33;background:#0f2638;color:#fff;font:20px Bungee,sans-serif;aspect-ratio:1/1;max-width:60px;margin:0 auto}
+.dial button.on{background:var(--amar);color:var(--tinta);border-color:#fff;transform:scale(1.08)}
+.heat{display:grid;grid-template-columns:30px repeat(5,minmax(0,1fr));gap:4px;margin:10px 0}
+.heat div{aspect-ratio:1/1;border-radius:8px;display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:2px;box-shadow:inset 0 -4px 0 #0002}
+.heat .eje{background:none;box-shadow:none;font:12px Bungee,sans-serif;color:#b9cde0;aspect-ratio:auto}
+.ficha{width:22px;height:22px;border-radius:50%;background:var(--tinta);color:#fff;font:11px Bungee,sans-serif;display:inline-flex;align-items:center;justify-content:center;border:2px solid #fff;animation:pop .3s}
+.ficha.ref{background:#fff;color:var(--tinta);border-color:var(--tinta)}
+.nivel{display:inline-block;border-radius:10px;padding:3px 10px;font-weight:900;font-size:14px;color:var(--tinta)}
+.estr{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
+.estr button{border:3px solid transparent;border-radius:14px;background:#0f2638;color:#fff;padding:10px 2px;font-weight:900;font-size:12px;display:flex;flex-direction:column;align-items:center;gap:4px}
+.estr button.on{border-color:var(--amar);background:#24507a}
+.opcion{display:block;width:100%;text-align:left;border:3px solid transparent;border-radius:14px;background:var(--papel);color:var(--tinta);padding:13px;margin:8px 0;font-size:15px;font-weight:800;box-shadow:0 4px 0 #0003}
+.opcion.on{border-color:var(--amar);background:#fff3c4}
+</style>
+
+<style>
+.estrellas{display:flex;justify-content:center;gap:8px;margin:8px 0}
+.estrella{width:58px;height:58px;background:#ffffff22;clip-path:polygon(50% 0,61% 35%,98% 35%,68% 57%,79% 91%,50% 70%,21% 91%,32% 57%,2% 35%,39% 35%)}
+.estrella.on{background:var(--amar);animation:estr .5s cubic-bezier(.2,1.6,.4,1) both}
+@keyframes estr{from{transform:scale(0) rotate(-90deg)}}
+.cifra{font:clamp(52px,16vw,84px) Bungee,sans-serif;color:var(--amar);text-align:center;line-height:1;text-shadow:0 5px 0 #0b1d2e}
+.codigo{font:clamp(26px,8vw,40px) Bungee,sans-serif;text-align:center;background:var(--papel);color:var(--tinta);border-radius:14px;padding:12px;margin:10px 0;border:4px dashed var(--amar2);word-break:break-all}
+.confeti{position:fixed;top:-20px;width:10px;height:16px;z-index:50;pointer-events:none;animation:caer linear forwards}
+@keyframes caer{to{transform:translateY(110vh) rotate(720deg)}}
+.tabs{display:flex;gap:6px;overflow-x:auto;padding:4px 0 8px}
+.tabs button{flex:none;border:0;border-radius:12px;padding:10px 14px;background:var(--piso2);color:#fff;font-weight:900;font-size:14px}
+.tabs button.on{background:var(--amar);color:var(--tinta)}
+.carril{display:flex;align-items:center;gap:10px;margin:12px 0}
+.carril .pista{flex:1;height:44px;border-radius:22px;background:repeating-linear-gradient(90deg,#0f2638 0 20px,#132e45 20px 40px);position:relative;border:2px solid #ffffff1a}
+.carril .corredor{position:absolute;top:50%;transform:translate(-50%,-50%);transition:left 1s cubic-bezier(.3,1.3,.5,1)}
+.carril .meta{position:absolute;right:6px;top:6px;bottom:6px;width:10px;background:repeating-linear-gradient(0deg,#fff 0 6px,#1b2433 6px 12px);border-radius:3px}
+.carril b{width:58px;text-align:right;font:18px Bungee,sans-serif;color:var(--amar)}
+table{width:100%;border-collapse:collapse;font-size:14px}
+th,td{padding:8px 4px;border-bottom:1px solid #ffffff1a;text-align:right;font-variant-numeric:tabular-nums}
+th:first-child,td:first-child{text-align:left}
+.gauge{display:block;margin:0 auto;width:min(260px,70vw)}
+.rueda-zona{position:relative;width:min(300px,80vw);margin:30px auto 10px}
+.rueda-zona svg{display:block;width:100%;transition:transform 3.2s cubic-bezier(.15,.9,.2,1)}
+.puntero{position:absolute;top:-8px;left:50%;transform:translateX(-50%);width:0;height:0;border-left:16px solid transparent;border-right:16px solid transparent;border-top:30px solid #fff;filter:drop-shadow(0 3px 0 #0006);z-index:2}
+.modal{position:fixed;inset:0;background:#0009;z-index:40;display:flex;align-items:center;justify-content:center;padding:20px}
+</style>
+
+<script>
+{
+const CAT={S:"Proveedores",I:"Entradas",P:"Proceso",O:"Salidas",C:"Clientes"};
+const ESTR=["Evitar","Reducir","Transferir","Aceptar"];
+const CASOS=[
+ {nombre:"Cafetería universitaria",proceso:"Preparación y venta de almuerzos",
+  intro:"La cafetería de la universidad vende 400 almuerzos al día. La rectoría quiere entender el proceso y sus riesgos antes de la temporada de parciales.",
+  sipoc:[["Plaza de mercado mayorista","S"],["Distribuidora de gas propano","S"],["Panadería del barrio","S"],["Verduras y carnes frescas","I"],["Cilindros de gas","I"],["Recetas estandarizadas","I"],["Recibir y almacenar insumos","P"],["Preparar los alimentos","P"],["Servir y cobrar","P"],["Almuerzo servido","O"],["Factura de venta","O"],["Residuos orgánicos clasificados","O"],["Estudiantes","C"],["Docentes y administrativos","C"],["Empresa de compostaje","C"]],
+  pasos:["Planear el menú semanal","Comprar los insumos","Recibir e inspeccionar los insumos","Preparar los alimentos","Servir y cobrar","Limpiar y cerrar caja"],
+  riesgos:[{r:"Intoxicación alimentaria por mala conservación de la carne",p:2,i:5,e:"Reducir",c:"Control de cadena de frío con registro diario de temperaturas"},
+   {r:"Se acaba el gas en plena hora pico",p:3,i:4,e:"Reducir",c:"Cilindro de respaldo y contrato con dos proveedores de gas"},
+   {r:"Filas de más de 20 minutos en la caja",p:4,i:2,e:"Reducir",c:"Pago anticipado por aplicación y segunda caja en hora pico"},
+   {r:"Robo del dinero de la caja",p:2,i:3,e:"Transferir",c:"Póliza de seguro contra hurto y más pagos electrónicos"},
+   {r:"Daño leve de una licuadora",p:3,i:1,e:"Aceptar",c:"Asumir el costo y repararla cuando falle"}]},
+ {nombre:"Cervecería artesanal",proceso:"Elaboración y envasado de cerveza",
+  intro:"Una cervecería artesanal produce 800 botellas por semana y quiere venderle a cadenas de bares. Antes debe documentar su proceso y controlar sus riesgos.",
+  sipoc:[["Proveedor de malta y lúpulo","S"],["Empresa de acueducto","S"],["Fabricante de botellas y tapas","S"],["Malta y lúpulo","I"],["Agua potable","I"],["Botellas y tapas","I"],["Macerar y cocinar el mosto","P"],["Fermentar","P"],["Pasteurizar y envasar","P"],["Cerveza envasada","O"],["Ficha de calidad del lote","O"],["Bagazo (subproducto)","O"],["Bares y restaurantes","C"],["Tiendas de barrio","C"],["Granja que compra el bagazo","C"]],
+  pasos:["Moler la malta","Macerar","Cocinar el mosto con lúpulo","Enfriar y fermentar","Pasteurizar","Envasar y etiquetar"],
+  riesgos:[{r:"Contaminación microbiana de un lote",p:3,i:5,e:"Reducir",c:"Protocolo de limpieza CIP (Clean In Place) y control de temperatura"},
+   {r:"Pasteurización insuficiente por falta de UP (Unidades de Pasteurización)",p:2,i:4,e:"Reducir",c:"Registro de UP (Unidades de Pasteurización) en cada lote"},
+   {r:"Botellas recicladas sin certificar que estallan por presión",p:3,i:4,e:"Evitar",c:"Eliminar el uso de botellas recicladas sin certificar"},
+   {r:"Rotura de botellas durante el transporte",p:2,i:3,e:"Transferir",c:"Contratar transporte con seguro de carga"},
+   {r:"Leve variación de color entre lotes",p:4,i:1,e:"Aceptar",c:"Aceptarla e informarla como característica artesanal"}]},
+ {nombre:"Biblioteca universitaria",proceso:"Préstamo y devolución de libros",
+  intro:"La biblioteca presta 1.200 libros al mes. El año pasado se perdieron muchos ejemplares y la dirección pidió revisar el proceso completo.",
+  sipoc:[["Editoriales","S"],["Proveedor del software de biblioteca","S"],["Oficina de admisiones","S"],["Libros catalogados","I"],["Sistema de gestión bibliotecaria","I"],["Base de datos de usuarios","I"],["Verificar al usuario","P"],["Registrar el préstamo","P"],["Recibir la devolución","P"],["Libro prestado","O"],["Registro del préstamo","O"],["Reporte de multas","O"],["Estudiantes","C"],["Docentes investigadores","C"],["Área financiera","C"]],
+  pasos:["Buscar el libro en el catálogo","Solicitarlo en el mostrador","Verificar el carné del usuario","Registrar el préstamo en el sistema","Entregar el libro con fecha de devolución","Recibir la devolución y revisar el estado"],
+  riesgos:[{r:"Pérdida de libros que nunca se devuelven",p:3,i:3,e:"Reducir",c:"Bloqueo automático de usuarios en mora y alertas por correo"},
+   {r:"Caída del sistema de préstamo",p:2,i:4,e:"Reducir",c:"Formato manual de contingencia y copia de respaldo diaria"},
+   {r:"Inundación del depósito ubicado en el sótano",p:2,i:5,e:"Evitar",c:"Trasladar la colección valiosa a un piso superior"},
+   {r:"Daño de computadores por descarga eléctrica",p:2,i:3,e:"Transferir",c:"Póliza de seguro todo riesgo para los equipos"},
+   {r:"Desgaste normal de las portadas",p:4,i:1,e:"Aceptar",c:"Aceptarlo y reforzar portadas en el mantenimiento anual"}]},
+ {nombre:"Obra de construcción",proceso:"Vaciado de una placa de concreto",
+  intro:"Una constructora debe vaciar la placa del tercer piso de un edificio. La interventoría exige el SIPOC del proceso y su matriz de riesgo antes de autorizar.",
+  sipoc:[["Concretera","S"],["Ferretería de acero","S"],["Empresa de alquiler de equipos","S"],["Concreto premezclado","I"],["Acero de refuerzo","I"],["Formaleta y vibrador","I"],["Armar formaleta y acero","P"],["Vaciar y vibrar el concreto","P"],["Curar la placa","P"],["Placa de concreto terminada","O"],["Cilindros de prueba de resistencia","O"],["Acta de avance de obra","O"],["Propietario del proyecto","C"],["Interventoría","C"],["Laboratorio de concretos","C"]],
+  pasos:["Revisar los planos estructurales","Armar la formaleta","Instalar el acero de refuerzo","Inspección de la interventoría","Vaciar y vibrar el concreto","Curar la placa"],
+  riesgos:[{r:"Caída de un trabajador desde la placa",p:3,i:5,e:"Reducir",c:"Línea de vida, arnés y permiso de trabajo en alturas"},
+   {r:"Lluvia fuerte durante el vaciado",p:4,i:3,e:"Evitar",c:"Reprogramar el vaciado según el pronóstico del clima"},
+   {r:"Concreto con resistencia menor a la especificada",p:2,i:5,e:"Reducir",c:"Ensayo de asentamiento y toma de cilindros en cada mixer"},
+   {r:"Robo de herramienta y equipos en la obra",p:3,i:2,e:"Transferir",c:"Póliza de seguro todo riesgo en construcción"},
+   {r:"Fisuras superficiales menores",p:3,i:1,e:"Aceptar",c:"Aceptarlas y resanarlas en la etapa de acabados"}]}
+];
+const RONDAS=[
+ {n:1,t:"SIPOC",d:"Repartan cada carta a su estación: Proveedores, Entradas, Proceso, Salidas o Clientes.",max:170},
+ {n:2,t:"Orden del proceso",d:"Toquen los pasos en el orden en que ocurren. El primero que toquen será el paso 1.",max:120},
+ {n:3,t:"Matriz de riesgo",d:"Califiquen la probabilidad y el impacto de cada riesgo de 1 a 5.",max:125},
+ {n:4,t:"Tratamiento",d:"Para cada riesgo escojan una estrategia y el control que la cumple.",max:100},
+ {n:5,t:"Evento sorpresa",d:"El Líder general gira la ruleta y un riesgo se materializa. ¿Estaban preparados?",max:30}
+];
+const ROLES=["Responsable de la ronda","Vocero","Guardián del tiempo","Verificador"];
+const COLEQ=["#3d8bfd","#ef4f7a","#2fb67c","#ff9a1f","#9b6bff","#14b8c4"];
+const ICON={
+ rayo:'<path d="M13 2 4 14h6l-1 8 9-12h-6l1-8z" fill="#fff"/>',
+ engranaje:'<circle cx="12" cy="12" r="6.5" fill="none" stroke="#fff" stroke-width="4" stroke-dasharray="3 2.1"/><circle cx="12" cy="12" r="3.2" fill="#fff"/>',
+ casco:'<path d="M3 16a9 9 0 0 1 18 0zM1.5 16h21v3h-21z" fill="#fff"/>',
+ matraz:'<path d="M9 2h6v2h-1v5l6 10a2 2 0 0 1-1.7 3H5.7A2 2 0 0 1 4 19l6-10V4H9z" fill="#fff"/>',
+ estrella:'<path d="M12 2l3 7 7 .6-5.4 4.7 1.6 7.7L12 18l-6.2 4 1.6-7.7L2 9.6 9 9z" fill="#fff"/>',
+ fabrica:'<path d="M2 22V10l6 4V10l6 4V3h5v19z" fill="#fff"/>'};
+const ICK=Object.keys(ICON);
+const ICEST={Evitar:'<circle cx="12" cy="12" r="9" fill="none" stroke="#ef5b3b" stroke-width="3"/><path d="M6 12h12" stroke="#ef5b3b" stroke-width="3"/>',
+ Reducir:'<path d="M12 4v13M6 12l6 6 6-6" fill="none" stroke="#ffcc33" stroke-width="3" stroke-linecap="round"/>',
+ Transferir:'<path d="M3 9h14l-3-3M21 15H7l3 3" fill="none" stroke="#3d8bfd" stroke-width="3" stroke-linecap="round"/>',
+ Aceptar:'<path d="M4 12l5 5 11-11" fill="none" stroke="#2fb67c" stroke-width="3.2" stroke-linecap="round"/>'};
+
+const $=s=>document.querySelector(s), app=$("#app");
+const guardar=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}};
+const cargar=k=>{try{return JSON.parse(localStorage.getItem(k))}catch(e){return null}};
+const borrar=k=>{try{localStorage.removeItem(k)}catch(e){}};
+const mezclar=a=>{a=a.slice();for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a};
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const zona=v=>v<=4?["Bajo","var(--bajo)"]:v<=9?["Moderado","var(--mod)"]:v<=16?["Alto","var(--alto)"]:["Extremo","var(--ext)"];
+function chk(s){let h=5381;for(const c of s)h=((h*33)^c.charCodeAt(0))>>>0;return h.toString(36).toUpperCase().slice(-4).padStart(4,"X")}
+const codigoRonda=(g,t,r,p)=>`R${r}-${p}-${chk(`${g}|${t}|${r}|${p}`)}`;
+const LETRAS="ABCDEFGHJKLMNPQRSTUVWXYZ";
+const nuevoCodigo=c=>String(c+1)+[0,1,2].map(()=>LETRAS[Math.floor(Math.random()*LETRAS.length)]).join("");
+const setTitulo=t=>{$("#titulo").textContent=t};
+const hud=h=>{$("#hudExtra").innerHTML=h||""};
+const insignia=(num,tam=44)=>`<span class="insig" style="width:${tam}px;height:${tam}px;background:${COLEQ[(num-1)%6]}"><svg viewBox="0 0 24 24" width="${tam*.52}" height="${tam*.52}">${ICON[ICK[(num-1)%6]]}</svg></span>`;
+const svgI=(p,t=26)=>`<svg viewBox="0 0 24 24" width="${t}" height="${t}">${p}</svg>`;
+const arriba=()=>window.scrollTo(0,0);
+
+let sonido=cargar("pm_son")!==false, ctx=null;
+function tono(f,d,t=0,tipo="square",v=.08){if(!sonido)return;try{ctx=ctx||new (window.AudioContext||window.webkitAudioContext)();const o=ctx.createOscillator(),g=ctx.createGain();o.type=tipo;o.frequency.value=f;o.connect(g);g.connect(ctx.destination);const s=ctx.currentTime+t;g.gain.setValueAtTime(v,s);g.gain.exponentialRampToValueAtTime(.001,s+d);o.start(s);o.stop(s+d)}catch(e){}}
+const sfx={tap:()=>tono(660,.07),ok:()=>{tono(523,.1);tono(784,.15,.08)},mal:()=>tono(160,.25,0,"sawtooth"),
+ win:()=>[523,659,784,1047].forEach((f,i)=>tono(f,.18,i*.11,"triangle",.12)),
+ alarma:()=>{[0,.4,.8].forEach(t=>tono(880,.3,t,"square",.12));if(navigator.vibrate)navigator.vibrate([300,150,300])},
+ tick:()=>tono(1200,.03,0,"square",.05)};
+function pintarSon(){$("#btnSon").textContent=sonido?"♪":"✕";$("#btnSon").style.opacity=sonido?1:.6}
+window.toggleSon=()=>{sonido=!sonido;guardar("pm_son",sonido);pintarSon();sfx.tap()};
+function confeti(){const cols=["#ffcc33","#3d8bfd","#ef4f7a","#2fb67c","#9b6bff","#ff9a1f"];for(let k=0;k<70;k++){const d=document.createElement("div");d.className="confeti";d.style.left=Math.random()*100+"vw";d.style.background=cols[k%6];d.style.animationDuration=(1.6+Math.random()*1.8)+"s";d.style.animationDelay=Math.random()*.5+"s";document.body.appendChild(d);setTimeout(()=>d.remove(),4200)}}
+function preguntar(msg,si){const d=document.createElement("div");d.className="modal";
+  d.innerHTML=`<div class="papel" style="max-width:420px;width:100%"><p style="font-size:18px;font-weight:800">${esc(msg)}</p><div class="fila"><button class="btn gris">Cancelar</button><button class="btn verde">Sí, seguir</button></div></div>`;
+  const b=d.querySelectorAll("button");b[0].onclick=()=>d.remove();b[1].onclick=()=>{d.remove();si()};document.body.appendChild(d)}
+window.preguntar=preguntar;
+function contar(el,hasta){if(hasta<=0){el.textContent=hasta;return}const t0=performance.now(),dur=900;const f=t=>{const k=Math.min(1,(t-t0)/dur);el.textContent=Math.round(hasta*(1-Math.pow(1-k,3)));if(k<1)requestAnimationFrame(f)};requestAnimationFrame(f)}
+function heatHTML(pts){let h='<div class="heat"><div class="eje"></div>';for(let i=1;i<=5;i++)h+=`<div class="eje">I${i}</div>`;
+  for(let p=5;p>=1;p--){h+=`<div class="eje">P${p}</div>`;for(let i=1;i<=5;i++)h+=`<div style="background:${zona(p*i)[1]}">${pts.filter(x=>x.p==p&&x.i==i).map(x=>`<span class="ficha ${x.ref?"ref":""}">${x.label}</span>`).join("")}</div>`}
+  return h+"</div>"}
+
+function irInicio(){
+  setTitulo("Proceso Maestro");hud("");
+  const lid=cargar("pm_lider"),eq=cargar("pm_equipo");
+  app.innerHTML=`<div class="portada">
+   <div class="banda"><div class="cajas">${[..."SIPOC",..."SIPOC"].map(l=>`<div class="caja" style="background:var(--${l})">${l}</div>`).join("")}</div><div class="cinta"></div></div>
+   <h2 class="disp">Proceso Maestro</h2>
+   <p class="sub">Arma la cadena del proceso y protege tu planta de los riesgos</p></div>
+   <button class="btn rolbtn" onclick="liderInicio()">${svgI('<path d="M3 21h18M5 21V9l7-5 7 5v12M9 21v-6h6v6" fill="none" stroke="#1b2433" stroke-width="2.4" stroke-linejoin="round"/>',38)}<span>Soy Líder general${lid?" · continuar":""}<small>Creo la partida y dirijo el juego</small></span></button>
+   <button class="btn azul rolbtn" onclick="equipoInicio()">${svgI(ICON.casco,38)}<span>Soy Líder de proceso${eq?" · continuar":""}<small>Juego con mi equipo desde este celular</small></span></button>
+   <button class="btn gris" onclick="comoJugar()">Cómo se juega</button>`;
+}
+window.irInicio=irInicio;
+window.comoJugar=function(){
+  setTitulo("Cómo se juega");hud("");
+  app.innerHTML=`<div class="papel"><h2 class="disp" style="font-size:20px">La misión</h2>
+  <p>Cada equipo es una planta. Gana la que mejor entienda su proceso y mejor se prepare para los riesgos. Se juegan 5 rondas y cada ronda da monedas.</p></div>
+  <div class="panel"><h2 class="disp" style="font-size:20px">Roles</h2>
+  <p><b style="color:var(--amar)">Líder general.</b> Crea la partida, proyecta el cronómetro y la carrera de equipos, valida los códigos, muestra las soluciones y gira la ruleta.</p>
+  <p><b style="color:#8fbcff">Líder de proceso.</b> Uno por equipo. Tiene el celular, registra a su gente y confirma cada jugada.</p>
+  <p><b style="color:#6fe3ad">Integrantes.</b> En cada ronda la app reparte roles: Responsable, Vocero, Guardián del tiempo y Verificador.</p></div>
+  <div class="panel"><h2 class="disp" style="font-size:20px">Las 5 rondas</h2>
+  ${RONDAS.map(r=>`<p><span class="chipmini">${r.n}</span> <b>${r.t}.</b> ${r.d} <span class="sub">(hasta ${r.max})</span></p>`).join("")}
+  <p>Al terminar cada ronda el celular muestra un código como <b>R1-130-K3F9</b>. El Líder de proceso se lo dicta al Líder general y sus monedas suben en la carrera.</p>
+  <p class="sub">Para 10 o más personas: 3 equipos de 4 o 4 equipos de 3, más el Líder general.</p></div>
+  <button class="btn gris" onclick="irInicio()">Volver</button>`;arriba();
+};
+
+let L=null,tab="partida",timer={rest:0,tot:0,int:null};
+window.liderInicio=function(){
+  L=cargar("pm_lider");if(L){panel();return}
+  setTitulo("Nueva partida");hud("");
+  app.innerHTML=`<div class="panel">
+   <label for="sNom">Nombre de la sesión</label><input id="sNom" placeholder="Ej.: Gestión de procesos, grupo 2">
+   <label for="sCaso">Caso de la partida</label><select id="sCaso">${CASOS.map((c,i)=>`<option value="${i}">${c.nombre}: ${c.proceso}</option>`).join("")}</select>
+   <label for="sNum">Número de equipos</label><select id="sNum" onchange="camposEq()">${[2,3,4,5,6].map(n=>`<option ${n==3?"selected":""}>${n}</option>`).join("")}</select>
+   <div id="sEq"></div></div>
+   <button class="btn verde" onclick="crear()">Crear partida</button><button class="btn gris" onclick="irInicio()">Cancelar</button>`;
+  camposEq();
+};
+window.camposEq=function(){const n=+$("#sNum").value;let h="";for(let i=1;i<=n;i++)h+=`<div style="display:flex;gap:10px;align-items:flex-end;margin-top:12px">${insignia(i,46)}<div style="flex:1"><input id="eqN${i}" placeholder="Nombre del equipo ${i}" style="margin-bottom:6px"><input id="eqL${i}" placeholder="Líder de proceso"></div></div>`;$("#sEq").innerHTML=h};
+window.crear=function(){
+  const caso=+$("#sCaso").value,n=+$("#sNum").value,equipos=[];
+  for(let i=1;i<=n;i++)equipos.push({nombre:$("#eqN"+i).value.trim()||"Equipo "+i,lider:$("#eqL"+i).value.trim()});
+  L={nombre:$("#sNom").value.trim()||"Partida",caso,codigo:nuevoCodigo(caso),equipos,pts:equipos.map(()=>({})),ronda:1,ruleta:null,giro:0};
+  guardar("pm_lider",L);sfx.win();panel();
+};
+function panel(){
+  setTitulo("Líder · "+L.codigo);hud("");
+  const T=[["partida","Partida"],["carrera","Carrera"],["puntos","Códigos"],["ruleta","Ruleta"],["sol","Soluciones"]];
+  app.innerHTML=`<div class="tabs">${T.map(t=>`<button class="${tab==t[0]?"on":""}" onclick="irTab('${t[0]}')">${t[1]}</button>`).join("")}</div><div id="tc"></div>`;
+  ({partida:tPartida,carrera:tCarrera,puntos:tPuntos,ruleta:tRuleta,sol:tSol})[tab]();
+}
+window.irTab=t=>{tab=t;sfx.tap();panel()};
+function tPartida(){
+  const c=CASOS[L.caso],r=RONDAS[L.ronda-1];
+  $("#tc").innerHTML=`<div class="panel" style="text-align:center"><p class="sub" style="margin:0">Código para entrar</p>
+   <div class="cifra" style="letter-spacing:6px">${L.codigo}</div>
+   <p style="margin:8px 0 0"><b>${esc(L.nombre)}</b> · ${c.nombre}</p>
+   <div style="display:flex;justify-content:center;gap:8px;margin-top:10px;flex-wrap:wrap">${L.equipos.map((e,i)=>`<span title="${esc(e.nombre)}">${insignia(i+1,40)}</span>`).join("")}</div></div>
+  <div class="papel"><div class="prog" style="justify-content:flex-start">${RONDAS.map(x=>`<span class="${x.n<L.ronda?"hecho":x.n==L.ronda?"on":""}"></span>`).join("")}</div>
+   <h2 class="disp" style="font-size:20px">Ronda ${r.n}: ${r.t}</h2><p>${r.d}</p>
+   <div class="fila"><button class="btn gris" onclick="ronda(-1)" ${L.ronda==1?"disabled":""}>Anterior</button><button class="btn azul" onclick="ronda(1)" ${L.ronda==5?"disabled":""}>Siguiente ronda</button></div></div>
+  <div class="panel"><svg class="gauge" viewBox="0 0 200 200" id="gauge"></svg>
+   <div class="fila">${[3,5,8,10].map(m=>`<button class="btn gris" style="padding:12px;flex-basis:60px" onclick="setT(${m})">${m} min</button>`).join("")}</div>
+   <div class="fila"><button class="btn verde" onclick="startT()">Iniciar</button><button class="btn gris" onclick="pauseT()">Pausar</button></div></div>
+  <button class="btn rojo" onclick="preguntar('¿Terminar la partida y borrar sus datos?',()=>{localStorage.removeItem('pm_lider');irInicio()})">Terminar partida</button>`;
+  pintarGauge();
+}
+window.ronda=d=>{L.ronda=Math.min(5,Math.max(1,L.ronda+d));guardar("pm_lider",L);sfx.ok();panel()};
+const fmt=s=>String(Math.floor(s/60)).padStart(2,"0")+":"+String(s%60).padStart(2,"0");
+function pintarGauge(){const g=$("#gauge");if(!g)return;const k=timer.tot?timer.rest/timer.tot:0,R=80,C=2*Math.PI*R,col=k>.5?"#2fb67c":k>.2?"#ffcc33":"#ef3b3b";
+  let marcas="";for(let a=0;a<60;a++){const an=a*6*Math.PI/180,r1=a%5?92:88;marcas+=`<line x1="${100+r1*Math.sin(an)}" y1="${100-r1*Math.cos(an)}" x2="${100+96*Math.sin(an)}" y2="${100-96*Math.cos(an)}" stroke="#ffffff55" stroke-width="${a%5?1:2.5}"/>`}
+  g.innerHTML=`<circle cx="100" cy="100" r="98" fill="#0f2638"/>${marcas}<circle cx="100" cy="100" r="${R}" fill="none" stroke="#ffffff14" stroke-width="14"/>
+  <circle cx="100" cy="100" r="${R}" fill="none" stroke="${col}" stroke-width="14" stroke-linecap="round" stroke-dasharray="${C*k} ${C}" transform="rotate(-90 100 100)" style="transition:stroke-dasharray 1s linear"/>
+  <text x="100" y="112" text-anchor="middle" font-family="Bungee,Impact" font-size="40" fill="${timer.rest<=30&&timer.tot?"#ef5b3b":"#fff"}">${fmt(timer.rest)}</text>`}
+window.setT=m=>{pauseT();timer.rest=timer.tot=m*60;sfx.tap();pintarGauge()};
+window.startT=()=>{if(timer.int||timer.rest<=0)return;sfx.ok();timer.int=setInterval(()=>{timer.rest--;if(timer.rest<=10&&timer.rest>0)sfx.tick();pintarGauge();if(timer.rest<=0){pauseT();sfx.alarma()}},1000)};
+window.pauseT=()=>{clearInterval(timer.int);timer.int=null};
+const total=i=>Object.values(L.pts[i]).reduce((a,b)=>a+b,0);
+function tCarrera(){
+  const max=RONDAS.reduce((a,r)=>a+r.max,0),orden=L.equipos.map((e,i)=>({e,i,t:total(i)})).sort((a,b)=>b.t-a.t);
+  $("#tc").innerHTML=`<div class="panel"><h2 class="disp" style="font-size:20px">Carrera de plantas</h2><p class="sub">Cada moneda acerca a la planta a la meta.</p>
+  ${L.equipos.map((e,i)=>`<div class="carril"><div class="pista"><div class="meta"></div><span class="corredor" data-k="${Math.max(0,Math.min(1,total(i)/max))}" style="left:6%">${insignia(i+1,40)}</span></div><b>${total(i)}</b></div><div class="sub" style="margin:-8px 0 0 4px">${esc(e.nombre)}${e.lider?" · "+esc(e.lider):""}</div>`).join("")}</div>
+  <div class="panel"><table><tr><th>Equipo</th>${RONDAS.map(r=>`<th>R${r.n}</th>`).join("")}<th>Aj.</th><th>Total</th></tr>
+  ${orden.map((o,k)=>`<tr><td>${k+1}. ${esc(o.e.nombre)}</td>${RONDAS.map(r=>`<td>${L.pts[o.i]["r"+r.n]??"–"}</td>`).join("")}<td>${L.pts[o.i].aj||0}</td><td><b style="color:var(--amar)">${o.t}</b></td></tr>`).join("")}</table></div>`;
+  setTimeout(()=>document.querySelectorAll(".corredor").forEach(c=>c.style.left=(6+(+c.dataset.k)*82)+"%"),80);
+}
+function tPuntos(){
+  $("#tc").innerHTML=`<div class="panel"><h2 class="disp" style="font-size:20px">Validar código</h2>
+  <label for="pEq">Equipo</label><select id="pEq">${L.equipos.map((e,i)=>`<option value="${i}">${i+1}. ${esc(e.nombre)}</option>`).join("")}</select>
+  <label for="pCod">Código que dicta el equipo</label><input id="pCod" autocapitalize="characters" placeholder="R1-130-K3F9" style="font:22px Bungee,sans-serif;text-transform:uppercase">
+  <button class="btn verde" onclick="validar()">Validar y sumar</button><div id="pMsg"></div></div>
+  <div class="panel"><h2 class="disp" style="font-size:20px">Bonificación o penalización</h2><p class="sub">Por participación, disciplina o tiempo.</p>
+  <div class="fila"><select id="mEq">${L.equipos.map((e,i)=>`<option value="${i}">${esc(e.nombre)}</option>`).join("")}</select><input id="mPts" type="number" placeholder="+10 o -10"></div>
+  <button class="btn gris" onclick="ajuste()">Aplicar</button></div>`;
+}
+window.validar=function(){
+  const i=+$("#pEq").value,cod=$("#pCod").value.trim().toUpperCase().replace(/\s/g,""),m=cod.match(/^R([1-5])-(-?\d+)-([0-9A-Z]{4})$/),msg=$("#pMsg");
+  if(!m){sfx.mal();msg.innerHTML='<p class="mal">El código debe verse así: R1-130-K3F9</p>';return}
+  const r=+m[1],p=+m[2];
+  if(codigoRonda(L.codigo,i+1,r,p)!==cod){sfx.mal();msg.innerHTML='<p class="mal">Ese código no es de este equipo o de esta partida. Revisen el número de equipo.</p>';return}
+  const ya=L.pts[i]["r"+r]!==undefined;L.pts[i]["r"+r]=p;guardar("pm_lider",L);sfx.win();
+  msg.innerHTML=`<p class="ok">${ya?"Actualizado":"Sumado"}: ${esc(L.equipos[i].nombre)}, ronda ${r}, ${p} monedas.</p>`;$("#pCod").value="";
+};
+window.ajuste=function(){const i=+$("#mEq").value,v=parseInt($("#mPts").value);if(isNaN(v))return;L.pts[i].aj=(L.pts[i].aj||0)+v;guardar("pm_lider",L);sfx.ok();tab="carrera";panel()};
+function rueda(){const cols=["#3d8bfd","#9b6bff","#ff9a1f","#2fb67c","#ef4f7a"];let s="";
+  for(let k=0;k<5;k++){const a0=(k*72-90)*Math.PI/180,a1=((k+1)*72-90)*Math.PI/180,am=((k+.5)*72-90)*Math.PI/180;
+   s+=`<path d="M100 100L${100+95*Math.cos(a0)} ${100+95*Math.sin(a0)}A95 95 0 0 1 ${100+95*Math.cos(a1)} ${100+95*Math.sin(a1)}Z" fill="${cols[k]}" stroke="#fff" stroke-width="3"/>
+   <text x="${100+62*Math.cos(am)}" y="${100+62*Math.sin(am)+12}" text-anchor="middle" font-family="Bungee,Impact" font-size="34" fill="#fff">${k+1}</text>`}
+  return `<svg viewBox="0 0 200 200" id="rueda" style="transform:rotate(${L.giro||0}deg)"><circle cx="100" cy="100" r="99" fill="#1b2433"/>${s}<circle cx="100" cy="100" r="14" fill="#ffcc33" stroke="#fff" stroke-width="3"/></svg>`}
+function tRuleta(){
+  $("#tc").innerHTML=`<div class="panel" style="text-align:center"><h2 class="disp" style="font-size:20px">Evento sorpresa</h2>
+  <div class="rueda-zona"><div class="puntero"></div>${rueda()}</div>
+  <button class="btn" id="bGirar" onclick="girar()">Girar la ruleta</button><div id="rRes">${L.ruleta!==null?resR(L.ruleta):""}</div></div>`;
+}
+const resR=r=>`<div class="papel" style="text-align:left"><div class="senal"><div class="triang">!</div><div><b>Se materializó el riesgo ${r+1}</b><br>${CASOS[L.caso].riesgos[r].r}</div></div>
+ <p style="margin-bottom:0">Cada Líder de proceso abre la ronda 5, toca el riesgo ${r+1} y dicta su código.</p></div>`;
+let girando=false;
+window.girar=function(){
+  if(girando)return;girando=true;$("#bGirar").disabled=true;$("#rRes").innerHTML="";
+  const r=Math.floor(Math.random()*5),base=Math.ceil((L.giro||0)/360)*360;L.giro=base+1800+(360-(r*72+36))+(Math.random()*30-15);
+  $("#rueda").style.transform=`rotate(${L.giro}deg)`;
+  let n=0;const tk=setInterval(()=>{sfx.tick();if(++n>22)clearInterval(tk)},130);
+  setTimeout(()=>{L.ruleta=r;guardar("pm_lider",L);girando=false;$("#bGirar").disabled=false;$("#rRes").innerHTML=resR(r);sfx.alarma()},3300);
+};
+function tSol(){
+  const c=CASOS[L.caso];
+  $("#tc").innerHTML=`<div class="panel"><h2 class="disp" style="font-size:20px">Ronda 1: SIPOC</h2>
+  ${Object.keys(CAT).map(k=>`<p style="margin:8px 0"><span class="chipmini" style="background:var(--${k})">${k} · ${CAT[k]}</span><br>${c.sipoc.filter(x=>x[1]==k).map(x=>`<span class="mini">${x[0]}</span>`).join("")}</p>`).join("")}</div>
+  <div class="panel"><h2 class="disp" style="font-size:20px">Ronda 2: orden</h2>${c.pasos.map((p,i)=>`<div class="paso marcado" style="pointer-events:none"><span class="sello">${i+1}</span>${p}</div>`).join("")}</div>
+  <div class="panel"><h2 class="disp" style="font-size:20px">Rondas 3 y 4: riesgos</h2>${heatHTML(c.riesgos.map((x,k)=>({p:x.p,i:x.i,label:k+1})))}
+  ${c.riesgos.map((x,k)=>{const z=zona(x.p*x.i);return`<div class="papel" style="margin:8px 0"><b>${k+1}. ${x.r}</b><br>P${x.p} × I${x.i} = ${x.p*x.i} <span class="nivel" style="background:${z[1]}">${z[0]}</span><br><span style="color:#56606e">${x.e}: ${x.c}</span></div>`}).join("")}</div>`;
+}
+
+let E=null,numSel=1;
+window.equipoInicio=function(){
+  E=cargar("pm_equipo");if(E){menu();return}
+  setTitulo("Unirse");hud("");
+  app.innerHTML=`<div class="panel"><label for="jCod">Código de la partida</label>
+   <input id="jCod" maxlength="4" autocapitalize="characters" placeholder="2KMX" style="font:34px Bungee,sans-serif;text-align:center;letter-spacing:8px;text-transform:uppercase">
+   <label>Número de equipo</label><div style="display:flex;gap:8px;flex-wrap:wrap" id="jNums">${[1,2,3,4,5,6].map(n=>`<button style="border:3px solid transparent;background:none;border-radius:14px;padding:3px" data-n="${n}" aria-label="Equipo ${n}" onclick="selNum(${n})">${insignia(n,48)}</button>`).join("")}</div>
+   <label for="jNom">Nombre del equipo</label><input id="jNom" placeholder="Ej.: Los Kaizen">
+   <label for="jLid">Líder de proceso</label><input id="jLid" placeholder="Tu nombre">
+   <label for="jInt">Integrantes, uno por línea</label><textarea id="jInt" rows="4" placeholder="Ana&#10;Carlos&#10;Valentina"></textarea>
+   <div id="jMsg"></div></div>
+   <button class="btn azul" onclick="unirse()">Entrar a la planta</button><button class="btn gris" onclick="irInicio()">Cancelar</button>`;
+  selNum(1,true);
+};
+window.selNum=(n,q)=>{numSel=n;document.querySelectorAll("#jNums button").forEach(b=>b.style.borderColor=+b.dataset.n==n?"#ffcc33":"transparent");if(!q)sfx.tap()};
+window.unirse=function(){
+  const cod=$("#jCod").value.trim().toUpperCase();
+  if(!/^[1-4][A-Z]{3}$/.test(cod)){sfx.mal();$("#jMsg").innerHTML='<p class="mal">El código tiene 4 caracteres: un número y tres letras. Pídanselo al Líder general.</p>';return}
+  const lider=$("#jLid").value.trim()||"Líder",ints=$("#jInt").value.split("\n").map(s=>s.trim()).filter(Boolean);
+  E={codigo:cod,caso:+cod[0]-1,num:numSel,nombre:$("#jNom").value.trim()||"Equipo "+numSel,lider,integrantes:[lider,...ints],res:{},estado:{}};
+  guardar("pm_equipo",E);sfx.win();menu();
+};
+const totE=()=>Object.values(E.res).reduce((a,b)=>a+b.pts,0);
+const hudE=()=>hud(`<span class="monedas"><span class="moneda"></span>${totE()}</span>`);
+function roles(n){const g=E.integrantes,k=g.length;return ROLES.map((r,j)=>[r,g[(n-1+j)%k]]).slice(0,Math.max(1,Math.min(4,k)))}
+function menu(){
+  const c=CASOS[E.caso];setTitulo(E.nombre);hudE();
+  const pend=RONDAS.find(x=>!E.res[x.n]);
+  app.innerHTML=`<div class="panel" style="display:flex;gap:14px;align-items:center">${insignia(E.num,64)}<div><h2 class="disp" style="font-size:19px">${c.nombre}</h2><div class="sub" style="margin:0">${c.proceso} · Equipo ${E.num}</div></div></div>
+  <p class="sub">${c.intro}</p>
+  ${RONDAS.map(r=>{const res=E.res[r.n],bloq=r.n==5&&!E.res[4],act=pend===r&&!bloq;
+   return`<div class="${act?"papel":"panel"}" style="display:flex;gap:12px;align-items:center">
+    <div class="sello" style="${res?"border:3px solid var(--verde);color:var(--verde)":act?"border-color:var(--P);color:var(--P)":""}">${res?"✓":r.n}</div>
+    <div style="flex:1"><b class="disp" style="font-size:16px">${r.t}</b><div style="font-size:14px;color:${act?"#56606e":"#b9cde0"}">${res?`${res.pts} monedas · código <b>${res.cod}</b>`:bloq?"Se abre al terminar la ronda 4":`Hasta ${r.max} monedas`}</div></div>
+    ${!res&&!bloq?`<button class="btn ${act?"":"gris"}" style="width:auto;margin:0;padding:12px 16px" onclick="jugar(${r.n})">Jugar</button>`:""}</div>`}).join("")}
+  <button class="btn rojo" onclick="preguntar('¿Salir del equipo y borrar sus jugadas de este celular?',()=>{localStorage.removeItem('pm_equipo');irInicio()})">Salir del equipo</button>`;arriba();
+}
+window.menu=menu;
+function cab(n){const r=RONDAS[n-1];return`<div class="panel"><h2 class="disp" style="font-size:20px">Ronda ${n}: ${r.t}</h2><p class="sub" style="margin-bottom:6px">${r.d}</p>
+ <div style="display:flex;flex-wrap:wrap;gap:4px">${roles(n).map(x=>`<span class="chipmini">${x[0]}: <span style="color:var(--amar)">${esc(x[1])}</span></span>`).join("")}</div></div>`}
+function fin(n,pts,det){
+  E.res[n]={pts,cod:codigoRonda(E.codigo,E.num,n,pts)};guardar("pm_equipo",E);
+  const k=Math.max(0,pts)/RONDAS[n-1].max,est=k>=.85?3:k>=.55?2:k>0?1:0;
+  setTitulo("Ronda "+n+" terminada");hudE();
+  app.innerHTML=`<div style="text-align:center;padding-top:10px"><div class="estrellas">${[0,1,2].map(j=>`<div class="estrella ${j<est?"on":""}" style="animation-delay:${.15+j*.25}s"></div>`).join("")}</div>
+  <div class="cifra" id="cf">0</div><p class="sub">monedas de ${RONDAS[n-1].max} posibles</p></div>
+  <div class="panel" style="text-align:center"><p style="margin:0;font-weight:800">Dicten este código al Líder general</p><div class="codigo">${E.res[n].cod}</div></div>
+  <div class="papel">${det}</div><button class="btn" onclick="menu()">Volver a la planta</button>`;
+  arriba();contar($("#cf"),pts);
+  if(est>=2){sfx.win();confeti()}else if(est==1)sfx.ok();else sfx.mal();
+}
+window.jugar=n=>{sfx.tap();setTitulo("Ronda "+n);({1:r1,2:r2,3:r3,4:r4,5:r5})[n]();arriba()};
+
+function r1(){
+  const c=CASOS[E.caso];if(!E.estado.r1)E.estado.r1={orden:mezclar(c.sipoc.map((x,i)=>i)),pos:{}};
+  const st=E.estado.r1,lib=st.orden.filter(i=>st.pos[i]===undefined),act=lib[0],hechas=c.sipoc.length-lib.length;
+  app.innerHTML=cab(1)+`<div class="carta-zona">${act!==undefined?`<div class="carta" id="carta"><span class="n">${hechas+1} / ${c.sipoc.length}</span>${c.sipoc[act][0]}</div>`:
+   `<div class="carta" style="background:#e9f7ef"><span class="n">Listo</span>Todas las cartas están en su estación</div>`}</div>
+  <div class="estaciones">${Object.keys(CAT).map(k=>`<button class="est" id="est${k}" style="background:var(--${k})" onclick="r1poner('${k}')" ${act===undefined?"disabled":""}><b>${k}</b><span>${CAT[k]}</span><i>${st.orden.filter(i=>st.pos[i]==k).length}</i></button>`).join("")}</div>
+  <details class="cont"><summary>Revisar estaciones (toca una carta para devolverla)</summary>${Object.keys(CAT).map(k=>`<p style="margin:6px 0"><b style="color:var(--${k})">${CAT[k]}:</b> ${st.orden.filter(i=>st.pos[i]==k).map(i=>`<button class="mini x" onclick="r1quitar(${i})">${c.sipoc[i][0]}</button>`).join("")||'<span class="sub">vacía</span>'}</p>`).join("")}</details>
+  <button class="btn verde" ${lib.length?"disabled":""} onclick="r1fin()">Entregar SIPOC</button>`;
+}
+let r1ocup=false;
+window.r1poner=k=>{if(r1ocup)return;const st=E.estado.r1,act=st.orden.find(i=>st.pos[i]===undefined);if(act===undefined)return;r1ocup=true;sfx.tap();
+  const cc=$("#carta");cc&&cc.classList.add("vuela");$("#est"+k).classList.add("pop");
+  setTimeout(()=>{st.pos[act]=k;guardar("pm_equipo",E);const ab=document.querySelector("details.cont")?.open;r1();if(ab)document.querySelector("details.cont").open=true;r1ocup=false},260)};
+window.r1quitar=i=>{const st=E.estado.r1;delete st.pos[i];st.orden=[i,...st.orden.filter(x=>x!=i)];guardar("pm_equipo",E);sfx.tap();r1();document.querySelector("details.cont").open=true};
+window.r1fin=()=>{const c=CASOS[E.caso],st=E.estado.r1;let ok=0,det="";
+  c.sipoc.forEach((x,i)=>{if(st.pos[i]==x[1])ok++;else det+=`<p style="margin:6px 0"><span class="mal">✗</span> ${x[0]}: va en <b>${CAT[x[1]]}</b> (la pusieron en ${CAT[st.pos[i]]})</p>`});
+  fin(1,ok*10+(ok==c.sipoc.length?20:0),`<h2 class="disp" style="font-size:18px">${ok} de ${c.sipoc.length} cartas bien ubicadas</h2>${ok==c.sipoc.length?'<p class="ok">¡SIPOC perfecto! +20 de bonificación</p>':det}`)};
+
+function r2(){
+  const c=CASOS[E.caso];if(!E.estado.r2||!E.estado.r2.mez)E.estado.r2={mez:mezclar(c.pasos.map((x,i)=>i)),sel:[]};
+  const st=E.estado.r2;
+  app.innerHTML=cab(2)+st.mez.map(p=>{const pos=st.sel.indexOf(p);return`<button class="paso ${pos>=0?"marcado":""}" onclick="r2tap(${p})"><span class="sello">${pos>=0?pos+1:""}</span>${c.pasos[p]}</button>`}).join("")+
+  `<div class="fila"><button class="btn gris" onclick="r2undo()" ${st.sel.length?"":"disabled"}>Deshacer</button><button class="btn verde" onclick="r2fin()" ${st.sel.length==c.pasos.length?"":"disabled"}>Entregar orden</button></div>`;
+}
+window.r2tap=p=>{const st=E.estado.r2;if(st.sel.includes(p))return;st.sel.push(p);guardar("pm_equipo",E);sfx.tap();const y=window.scrollY;r2();window.scrollTo(0,y)};
+window.r2undo=()=>{E.estado.r2.sel.pop();guardar("pm_equipo",E);sfx.tap();const y=window.scrollY;r2();window.scrollTo(0,y)};
+window.r2fin=()=>{const c=CASOS[E.caso],s=E.estado.r2.sel;let ok=0;s.forEach((p,k)=>{if(p==k)ok++});
+  fin(2,ok*15+(ok==s.length?30:0),`<h2 class="disp" style="font-size:18px">${ok} de ${s.length} pasos en su lugar</h2>${ok==s.length?'<p class="ok">¡Orden perfecto! +30 de bonificación</p>':""}<p style="color:#56606e">Orden correcto:</p>${c.pasos.map((p,i)=>`<p style="margin:4px 0"><b>${i+1}.</b> ${p} ${s[i]==i?'<span class="ok">✓</span>':'<span class="mal">✗</span>'}</p>`).join("")}`)};
+
+let i3=0;
+function r3(){
+  const c=CASOS[E.caso];if(!E.estado.r3)E.estado.r3=c.riesgos.map(()=>({p:0,i:0}));
+  const st=E.estado.r3,x=c.riesgos[i3],v=st[i3].p*st[i3].i,z=v?zona(v):null,listo=st.every(y=>y.p&&y.i);
+  const dial=(c2,lab,desc)=>`<label>${lab} <span style="font-weight:600;color:#b9cde0">${desc}</span></label><div class="dial">${[1,2,3,4,5].map(n=>`<button class="${st[i3][c2]==n?"on":""}" onclick="r3set('${c2}',${n})" aria-label="${lab} ${n}">${n}</button>`).join("")}</div>`;
+  app.innerHTML=cab(3)+`<div class="prog">${c.riesgos.map((y,k)=>`<span class="${k==i3?"on":st[k].p&&st[k].i?"hecho":""}"></span>`).join("")}</div>
+  <div class="papel"><div class="senal"><div class="triang">${i3+1}</div><b style="font-size:18px">${x.r}</b></div></div>
+  <div class="panel">${dial("p","Probabilidad","(1 casi nunca, 5 casi seguro)")}${dial("i","Impacto","(1 mínimo, 5 catastrófico)")}
+   <p style="margin:10px 0 0;min-height:26px">${z?`Nivel ${v}: <span class="nivel" style="background:${z[1]}">${z[0]}</span>`:'<span class="sub">Elijan los dos valores</span>'}</p>
+   ${heatHTML(st.map((y,k)=>({p:y.p,i:y.i,label:k+1})).filter(y=>y.p&&y.i))}</div>
+  <div class="fila"><button class="btn gris" onclick="r3nav(-1)" ${i3==0?"disabled":""}>Anterior</button>${i3<4?`<button class="btn azul" onclick="r3nav(1)">Siguiente riesgo</button>`:`<button class="btn verde" onclick="r3fin()" ${listo?"":"disabled"}>Entregar matriz</button>`}</div>`;
+}
+window.r3set=(c2,n)=>{E.estado.r3[i3][c2]=n;guardar("pm_equipo",E);sfx.tap();const y=window.scrollY;r3();window.scrollTo(0,y)};
+window.r3nav=d=>{i3=Math.max(0,Math.min(4,i3+d));sfx.tap();r3();arriba()};
+window.r3fin=()=>{const c=CASOS[E.caso],st=E.estado.r3;let pts=0,det="";
+  c.riesgos.forEach((x,k)=>{const d=Math.abs(st[k].p-x.p)+Math.abs(st[k].i-x.i);let p=d==0?20:d==1?15:d==2?8:0;if(zona(st[k].p*st[k].i)[0]==zona(x.p*x.i)[0])p+=5;pts+=p;
+   det+=`<p style="margin:6px 0"><b>${k+1}.</b> Ustedes P${st[k].p}×I${st[k].i} · Referencia P${x.p}×I${x.i} <span class="nivel" style="background:${zona(x.p*x.i)[1]}">${zona(x.p*x.i)[0]}</span> → <b>${p}</b></p>`});
+  i3=0;fin(3,pts,`<h2 class="disp" style="font-size:18px">Su matriz contra la de referencia</h2>${det}<div style="background:var(--piso2);border-radius:14px;padding:8px">${heatHTML([...st.map((y,k)=>({p:y.p,i:y.i,label:k+1})),...c.riesgos.map((y,k)=>({p:y.p,i:y.i,label:k+1,ref:true}))])}</div><p style="color:#56606e">Ficha oscura: su respuesta. Ficha blanca: referencia.</p>`)};
+
+let i4=0;
+function r4(){
+  const c=CASOS[E.caso];if(!E.estado.r4)E.estado.r4=c.riesgos.map((x,k)=>({e:"",c:-1,ops:mezclar([k,...mezclar(c.riesgos.map((y,j)=>j).filter(j=>j!=k)).slice(0,2)])}));
+  const st=E.estado.r4,x=c.riesgos[i4],s=st[i4],listo=st.every(y=>y.e&&y.c>=0);
+  app.innerHTML=cab(4)+`<div class="prog">${c.riesgos.map((y,k)=>`<span class="${k==i4?"on":st[k].e&&st[k].c>=0?"hecho":""}"></span>`).join("")}</div>
+  <div class="papel"><div class="senal"><div class="triang">${i4+1}</div><b style="font-size:18px">${x.r}</b></div></div>
+  <div class="panel"><label>Estrategia</label><div class="estr">${ESTR.map(e=>`<button class="${s.e==e?"on":""}" onclick="r4set('e','${e}')">${svgI(ICEST[e],30)}${e}</button>`).join("")}</div>
+  <p class="sub" style="font-size:13px;margin-top:8px">Evitar: quitar la actividad. Reducir: bajar probabilidad o impacto. Transferir: pasarlo a un tercero. Aceptar: asumirlo.</p>
+  <label>Control</label>${s.ops.map(j=>`<button class="opcion ${s.c==j?"on":""}" onclick="r4set('c',${j})">${c.riesgos[j].c}</button>`).join("")}</div>
+  <div class="fila"><button class="btn gris" onclick="r4nav(-1)" ${i4==0?"disabled":""}>Anterior</button>${i4<4?`<button class="btn azul" onclick="r4nav(1)">Siguiente riesgo</button>`:`<button class="btn verde" onclick="r4fin()" ${listo?"":"disabled"}>Entregar tratamientos</button>`}</div>`;
+}
+window.r4set=(k,v)=>{E.estado.r4[i4][k]=v;guardar("pm_equipo",E);sfx.tap();const y=window.scrollY;r4();window.scrollTo(0,y)};
+window.r4nav=d=>{i4=Math.max(0,Math.min(4,i4+d));sfx.tap();r4();arriba()};
+window.r4fin=()=>{const c=CASOS[E.caso],st=E.estado.r4;let pts=0,det="";
+  c.riesgos.forEach((x,k)=>{const eo=st[k].e==x.e,co=st[k].c==k;pts+=(eo?10:0)+(co?10:0);
+   det+=`<p style="margin:8px 0"><b>${k+1}.</b> Estrategia <span class="${eo?"ok":"mal"}">${eo?"✓":"✗"} ${st[k].e}</span>${eo?"":` (era ${x.e})`} · Control <span class="${co?"ok":"mal"}">${co?"✓":"✗"}</span>${co?"":`<br><span style="color:#56606e">Correcto: ${x.c}</span>`}</p>`});
+  i4=0;fin(4,pts,`<h2 class="disp" style="font-size:18px">Revisión de tratamientos</h2>${det}`)};
+
+function r5(){
+  const c=CASOS[E.caso];
+  app.innerHTML=cab(5)+`<div class="papel"><b>¿Qué riesgo salió en la ruleta?</b><p style="margin:4px 0 0;color:#56606e">Toquen solo el que anunció el Líder general. Se responde una vez.</p></div>
+  ${c.riesgos.map((x,k)=>`<button class="opcion" onclick="r5tap(${k})"><span class="senal"><span class="triang" style="width:40px;height:36px;font-size:16px">${k+1}</span>${x.r}</span></button>`).join("")}`;
+}
+window.r5tap=k=>preguntar("¿Confirman que salió el riesgo "+(k+1)+"?",()=>{
+  const c=CASOS[E.caso],x=c.riesgos[k],s=E.estado.r4[k],ok=s.e==x.e&&s.c==k,med=!ok&&(s.e==x.e||s.c==k),pts=ok?30:med?0:-20;
+  fin(5,pts,`<div class="senal"><div class="triang">!</div><b>${x.r}</b></div><p>${ok?'<span class="ok">Su planta estaba preparada: estrategia y control correctos.</span>':med?'<span>Estaban medio preparados: acertaron solo la estrategia o solo el control. Ni ganan ni pierden.</span>':'<span class="mal">Su planta no estaba preparada y el riesgo les costó monedas.</span>'}</p><p style="color:#56606e">Tratamiento correcto: ${x.e}, ${x.c}.</p>`)});
+
+pintarSon();irInicio();
+if("serviceWorker" in navigator&&location.protocol.startsWith("http"))navigator.serviceWorker.register("sw.js").catch(()=>{});
+}
+</script>
+</body>
+</html>
