@@ -2,7 +2,7 @@
 
 Juego por equipos para aprender SIPOC (Proveedores, Entradas, Proceso, Salidas, Clientes) y Matriz de riesgo, pensado para estudiantes universitarios.
 
-Jugar e instalar: https://sebas71802-debug.github.io/proceso-maestro/
+Jugar e instalar: https://sebas-eng-co.github.io/proceso-maestro/
 
 ## Roles
 - Líder general: crea la partida, proyecta el cronómetro, la carrera de equipos y la ruleta, y valida los códigos de puntaje.
